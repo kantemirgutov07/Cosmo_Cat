@@ -1,0 +1,436 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cosmo Cat — Galaxy Runner</title>
+<style>
+:root{color-scheme:dark;--text:#eff5ff;--muted:#9daed6}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;display:grid;place-items:center;padding:18px;background:radial-gradient(ellipse at 50% 0%,#17123e 0,#07091c 45%,#02040d 100%);color:var(--text);font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+.app{width:min(1120px,100%)}
+.header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px;text-transform:uppercase;letter-spacing:.16em;font-size:12px;color:#a9b7e9}
+.logo{font-weight:900;color:white;text-shadow:0 0 15px #6b7cff;letter-spacing:.2em}
+.frame{position:relative;border:1px solid #5a56a0;box-shadow:0 0 32px #3020a044,0 20px 80px #0009;overflow:hidden;background:#05091d;border-radius:8px}
+canvas{display:block;width:100%;height:auto;aspect-ratio:16/7;image-rendering:pixelated;touch-action:manipulation;cursor:pointer}
+.hud{position:absolute;top:15px;left:18px;right:18px;display:flex;justify-content:space-between;align-items:flex-start;gap:10px;pointer-events:none;font-size:clamp(10px,1.5vw,15px);letter-spacing:.08em;text-shadow:0 2px 5px #000}
+.hud .right{text-align:right;line-height:1.7}.muted{color:#aebce5}
+.overlay{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;flex-direction:column;text-align:center;padding:18px;background:linear-gradient(180deg,#02051a55,#05051bba);text-shadow:0 2px 8px #000;z-index:2}
+.overlay.hidden{display:none}
+.kicker{font-size:11px;letter-spacing:.35em;color:#b9a6ff;margin-bottom:12px}
+h1{margin:0 0 10px;font-size:clamp(25px,5vw,54px);letter-spacing:.1em;color:#fff;text-shadow:0 0 12px #54dfff,3px 3px #6e3dba}
+.message{margin:0 0 18px;font-size:clamp(12px,1.8vw,18px);color:#e4edff}
+button{font:inherit;font-weight:800;letter-spacing:.08em;color:#fff;background:linear-gradient(100deg,#2567d9,#823fe1);border:1px solid #a9dfff;border-radius:4px;padding:11px 16px;cursor:pointer;box-shadow:0 0 18px #287dff44;pointer-events:auto}
+button:hover{filter:brightness(1.2);transform:translateY(-1px)}
+button.secondary{background:#141a3b;border-color:#747fc0}
+.menu-actions{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
+.footer{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;padding:14px 2px 0;font-size:11px;letter-spacing:.08em;color:#8190bc}
+.keys{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+kbd{border:1px solid #606ca9;border-bottom-width:3px;border-radius:3px;padding:5px 8px;color:#f4f5ff;min-width:27px;text-align:center;font:inherit;background:#111633}
+.panel{position:absolute;inset:0;z-index:5;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:18px;background:radial-gradient(ellipse at center,#171b49f5,#030617f7);text-align:center}
+.panel.hidden{display:none}
+.skin-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;width:min(760px,100%);margin:14px 0}
+.skin-card{min-width:0;padding:10px 6px;background:#0d1433;border:1px solid #4d568c;border-radius:6px;cursor:pointer;position:relative;overflow:hidden}
+.skin-card.selected{border:2px solid #55e8ff;box-shadow:0 0 18px #35dfff66;background:#17224b}
+.skin-card.locked{background:#080c1f;border-color:#2a3155;cursor:not-allowed;filter:saturate(.5)}
+.skin-card.locked .skin-preview img{filter:grayscale(.9) brightness(.5);opacity:.55}
+.skin-card .lock-badge{position:absolute;top:6px;right:6px;font-size:9px;font-weight:900;color:#ffe58a;background:#1b2148;border:1px solid #5a5a8f;border-radius:3px;padding:3px 5px;letter-spacing:.05em}
+.skin-preview{height:74px;display:grid;place-items:center;margin-bottom:8px;background:radial-gradient(circle,#29356a,#080d22 70%);border-radius:4px;overflow:hidden}
+.skin-preview img{max-width:92px;max-height:66px;width:auto;height:auto;image-rendering:pixelated;display:block}
+.skin-name{font-size:11px;font-weight:900;letter-spacing:.06em}
+.skin-desc{font-size:9px;color:#aebce5;margin-top:5px;line-height:1.4}
+.skin-note{font-size:10px;color:#9eacd8;margin:0 0 12px}
+.skin-err{font-size:10px;color:#ff9b9b;margin-top:6px;min-height:12px}
+.skin-locked-msg{font-size:10px;color:#ffcf6a;margin-top:6px;min-height:12px}
+.lb{width:min(560px,100%);margin:10px 0 16px;border-collapse:collapse;font-size:clamp(10px,1.5vw,13px)}
+.lb th,.lb td{padding:8px 10px;border-bottom:1px solid #3a4270;text-align:left}
+.lb th{color:#b9c6ef;text-transform:uppercase;letter-spacing:.1em;font-size:10px}
+.lb td{color:#eff5ff}
+.lb tr:first-child td{color:#ffe58a;font-weight:900}
+.lb .empty{color:#7f8bb8;text-align:center;padding:18px}
+@media(max-width:650px){body{padding:8px}.header{font-size:9px}.hud{top:8px;left:9px;right:9px}.footer{font-size:9px}.overlay{padding:8px}.panel{padding:8px}.skin-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin:8px 0}.skin-card{padding:6px 4px}.skin-preview{height:54px}.skin-preview img{max-width:80px;max-height:50px}.skin-desc{display:none}button{padding:9px 11px}}
+</style>
+</head>
+<body>
+<main class="app">
+<header class="header"><div class="logo">✦ COSMO CAT</div><div>GALAXY RUNNER / VIP</div></header>
+<section class="frame">
+<canvas id="game" width="960" height="420" aria-label="Космический раннер: переключайте полосы и уклоняйтесь от препятствий"></canvas>
+<div class="hud"><div>♥ <span id="lives">×1</span><div class="muted" style="margin-top:8px">КОСМОС · СЕКТОР 01</div><div class="muted" id="skinHud">СКИН: КОСМОКОТ</div></div><div class="right">СЧЁТ: <b id="score">00000</b><br>РЕКОРД: <b id="best">00000</b></div></div>
+
+<div class="overlay" id="overlay">
+  <div class="kicker" id="kicker">8-BIT GALAXY ARCADE</div>
+  <h1 id="title">COSMO CAT</h1>
+  <p class="message" id="message">Нажми ПРОБЕЛ, чтобы начать полёт</p>
+  <div class="menu-actions">
+    <button id="start">НАЧАТЬ ПОЛЁТ ↗</button>
+    <button class="secondary" id="openSkins">ВЫБРАТЬ СКИН</button>
+    <button class="secondary" id="openBoard">🏆 ЛИДЕРЫ</button>
+  </div>
+</div>
+
+<div class="panel hidden" id="skinPanel">
+  <div class="kicker">ГАРДЕРОБ КОСМИЧЕСКОГО ПИЛОТА</div>
+  <h1 style="font-size:clamp(22px,4vw,38px)">ВЫБЕРИ СКИН</h1>
+  <p class="skin-note">Скины открываются за рекорд</p>
+  <div class="skin-grid" id="skinGrid"></div>
+  <div class="skin-err" id="skinErr"></div>
+  <div class="skin-locked-msg" id="skinLockedMsg"></div>
+  <button class="secondary" id="closeSkins">НАЗАД В МЕНЮ</button>
+</div>
+
+<div class="panel hidden" id="boardPanel">
+  <div class="kicker">ЛУЧШИЕ ПИЛОТЫ СЕКТОРА</div>
+  <h1 style="font-size:clamp(22px,4vw,38px)">🏆 ТАБЛИЦА ЛИДЕРОВ</h1>
+  <p class="skin-note">Топ-5 локальных результатов</p>
+  <table class="lb" id="boardTable"></table>
+  <div class="menu-actions">
+    <button class="secondary" id="clearBoard">ОЧИСТИТЬ</button>
+    <button class="secondary" id="closeBoard">НАЗАД В МЕНЮ</button>
+  </div>
+</div>
+</section>
+<footer class="footer"><div class="keys"><kbd>SPACE</kbd><span>СМЕНИТЬ ПОЛОСУ</span><kbd>P</kbd><span>ПАУЗА</span></div><div>АСТЕРОИДЫ · ДРОНЫ · ЛАЗЕР ПОСЛЕ 2000 ОЧКОВ</div></footer>
+</main>
+<script>
+(()=>{
+'use strict';
+const canvas=document.querySelector('#game'),ctx=canvas.getContext('2d'),$=id=>document.getElementById(id);
+const W=960,H=420,topY=112,bottomY=286;
+const rnd=(a,b)=>a+Math.random()*(b-a);
+
+// ==== СКИНЫ ====
+// unlock — минимальный рекорд (best), чтобы скин открылся
+const skins=[
+ {id:'cat',   name:'КОСМОКОТ',  desc:'Классический пилот',   src:'cat.png',   w:120, h:58,  unlock:0},
+ {id:'pony',  name:'КОСМОПОНИ', desc:'Магия вместо ранца',   src:'pony.png',  w:120, h:100, unlock:2000},
+ {id:'bull',  name:'КОСМОБЫК',  desc:'Тяжёлая броня',        src:'bull.png',  w:100, h:70,  unlock:5000},
+ {id:'black', name:'БЛЕК-КЭТ',  desc:'Тёмный силуэт и неон', src:'black.png', w:100, h:80,  unlock:10000}
+];
+
+const images={};
+function loadImages(){
+ skins.forEach(s=>{
+  const img=new Image();
+  img.onload=()=>{ images[s.id]={img,ok:true}; };
+  img.onerror=()=>{ images[s.id]={img,ok:false}; console.warn('Не найден PNG:',s.src); };
+  img.src=s.src;
+ });
+}
+
+// ==== РЕКОРД И РАЗБЛОКИРОВКА ====
+let best=+(localStorage.getItem('cosmoCatBest')||0);
+function isUnlocked(skin){ return best >= (skin.unlock||0); }
+function skinUnlockedById(id){
+ const s=skins.find(x=>x.id===id);
+ return s ? isUnlocked(s) : false;
+}
+
+let selectedSkin=localStorage.getItem('cosmoCatSkin')||'cat';
+// Если сохранённый скин заблокирован (например, рекорд сбросили) — падаем на базовый
+if(!skins.some(s=>s.id===selectedSkin) || !skinUnlockedById(selectedSkin)) selectedSkin='cat';
+
+// ==== ЛИДЕРБОРД ====
+const LB_KEY='cosmoCatLeaderboard';
+function loadBoard(){
+ try{ const raw=localStorage.getItem(LB_KEY); const arr=raw?JSON.parse(raw):[]; return Array.isArray(arr)?arr:[]; }
+ catch(e){ return []; }
+}
+function saveBoard(arr){ localStorage.setItem(LB_KEY, JSON.stringify(arr.slice(0,5))); }
+function addToBoard(scoreVal, skinName){
+ const arr=loadBoard();
+ arr.push({score:Math.floor(scoreVal), skin:skinName, date:new Date().toLocaleDateString('ru-RU')});
+ arr.sort((a,b)=>b.score-a.score);
+ saveBoard(arr);
+}
+function renderBoard(){
+ const arr=loadBoard();
+ const table=$('boardTable');
+ if(!arr.length){ table.innerHTML='<tr><td class="empty" colspan="4">Пока пусто — сыграй и попади в топ!</td></tr>'; return; }
+ table.innerHTML =
+  '<tr><th>#</th><th>Очки</th><th>Скин</th><th>Дата</th></tr>' +
+  arr.map((e,i)=>`<tr><td>${i+1}</td><td>${String(e.score).padStart(5,'0')}</td><td>${e.skin}</td><td>${e.date||'—'}</td></tr>`).join('');
+}
+
+let state='ready',score=0,speed=4,spawn=75,last=0,scroll=0,elapsed=0,obstacles=[],stars=[],particles=[],lives=1,laser={phase:'idle',timer:0,nextAt:0,beamY:220};
+$('best').textContent=String(best).padStart(5,'0');
+for(let i=0;i<130;i++)stars.push({x:Math.random()*W,y:Math.random()*H,z:.25+Math.random()*1.8,size:Math.random()<.15?3:1,phase:Math.random()*7});
+
+function currentSkin(){return skins.find(s=>s.id===selectedSkin)||skins[0]}
+function catSize(){const s=currentSkin();return {w:s.w||58,h:s.h||44}}
+function laneCenter(laneY){return laneY+22}
+function laneTop(laneY){return laneCenter(laneY)-catSize().h/2}
+
+const cat={x:112,y:0,targetY:0,tilt:0};
+cat.y=laneTop(bottomY);
+cat.targetY=cat.y;
+
+function rect(x,y,w,h,c){ctx.fillStyle=c;ctx.fillRect(Math.round(x),Math.round(y),w,h)}
+function circle(x,y,r,c){ctx.fillStyle=c;ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fill()}
+
+function drawCatImage(target,id,x,y,w,h){
+ const rec=images[id];
+ if(rec&&rec.ok&&rec.img.complete&&rec.img.naturalWidth>0){
+  target.drawImage(rec.img,Math.round(x),Math.round(y),Math.round(w),Math.round(h));
+ }else{
+  target.save();
+  target.fillStyle='#ff3d7a';target.fillRect(x,y,w,h);
+  target.fillStyle='#fff';target.font='bold 10px monospace';target.textAlign='center';target.textBaseline='middle';
+  target.fillText('NO PNG',x+w/2,y+h/2);
+  target.restore();
+ }
+}
+
+function drawSpace(t){
+ ctx.fillStyle='#020308';ctx.fillRect(0,0,W,H);
+ stars.forEach(s=>{const x=((s.x-scroll*s.z*.25)%(W+10)+W+10)%(W+10),tw=.35+.65*(.5+.5*Math.sin(t*.002+s.phase));ctx.globalAlpha=tw;rect(x,s.y,s.size,s.size,s.z>1.5?'#b9dcff':'#edf4ff')});ctx.globalAlpha=1;
+ [topY+22,bottomY+22].forEach((y,i)=>{ctx.globalAlpha=.28;rect(0,y,W,1,i===0?'#8d69ff':'#35cfff');ctx.globalAlpha=.12;rect(0,y+4,W,1,'#7d8dff');ctx.globalAlpha=1});
+}
+function drawAsteroid(a){
+ ctx.save();ctx.translate(a.x,a.y);ctx.rotate(a.rot);const r=a.r,pts=[];
+ for(let i=0;i<12;i++){const ang=i*Math.PI/6,rr=r*(.78+(.5+.5*Math.sin(i*12.7+a.seed))*.23);pts.push([Math.cos(ang)*rr,Math.sin(ang)*rr])}
+ ctx.beginPath();pts.forEach((p,i)=>i?ctx.lineTo(...p):ctx.moveTo(...p));ctx.closePath();ctx.fillStyle='#514d7c';ctx.fill();ctx.strokeStyle='#a6a4df';ctx.lineWidth=2;ctx.stroke();
+ circle(-r*.25,-r*.2,r*.19,'#282744');circle(r*.3,r*.22,r*.13,'#302d50');circle(r*.18,-r*.36,r*.08,'#252541');ctx.restore();
+}
+function drawDrone(d,t){
+ ctx.save();ctx.translate(d.x,d.y);const pulse=1+Math.sin(t*.009+d.phase)*.08;
+ ctx.globalAlpha=.22;circle(0,0,d.r+8,'#ff3d9a');ctx.globalAlpha=1;
+ ctx.fillStyle='#40245f';ctx.strokeStyle='#ff83d0';ctx.lineWidth=2;
+ ctx.beginPath();ctx.moveTo(-d.r,-5);ctx.lineTo(-d.r-8,-11);ctx.lineTo(-d.r-11,-5);ctx.lineTo(-d.r-7,5);ctx.lineTo(-d.r,5);ctx.closePath();ctx.fill();ctx.stroke();
+ ctx.beginPath();ctx.moveTo(d.r,-5);ctx.lineTo(d.r+8,-11);ctx.lineTo(d.r+11,-5);ctx.lineTo(d.r+7,5);ctx.lineTo(d.r,5);ctx.closePath();ctx.fill();ctx.stroke();
+ circle(0,0,d.r,'#743a91');circle(0,0,d.r*.68,'#c35ad4');circle(0,0,d.r*.38*pulse,'#ffecff');circle(0,0,d.r*.18,'#39f6ff');
+ circle(-d.r-8,0,2.5,'#ff6a54');circle(d.r+8,0,2.5,'#ff6a54');ctx.restore();
+}
+
+function drawCat(){
+ const {w,h}=catSize();
+ ctx.save();
+ ctx.translate(cat.x+w/2,cat.y+h/2);
+ ctx.rotate(cat.tilt||0);
+ ctx.translate(-(cat.x+w/2),-(cat.y+h/2));
+ drawCatImage(ctx,selectedSkin,cat.x,cat.y,w,h);
+ ctx.restore();
+}
+
+function drawLaser(t){
+ if(score<2000||laser.phase==='idle')return;
+ const y=laser.beamY;
+ if(laser.phase==='warning'){
+  const pulse=.55+.45*Math.sin(t*.025);
+  ctx.save();ctx.globalAlpha=pulse;ctx.fillStyle='#ff173d';ctx.shadowColor='#ff001e';ctx.shadowBlur=28;
+  ctx.font='bold 54px monospace';ctx.textAlign='center';
+  ctx.fillText('!',cat.x+catSize().w/2,y-12);
+  ctx.restore();
+  ctx.save();ctx.strokeStyle='#ff2848';ctx.globalAlpha=.38;ctx.lineWidth=3;ctx.setLineDash([12,12]);
+  ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(W,y);ctx.stroke();ctx.restore();
+ }else if(laser.phase==='fire'){
+  ctx.save();ctx.strokeStyle='#ff001e';ctx.lineWidth=17;ctx.shadowColor='#ff001e';ctx.shadowBlur=35;
+  ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(W,y);ctx.stroke();
+  ctx.strokeStyle='#fff';ctx.lineWidth=3;
+  ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(W,y);ctx.stroke();ctx.restore();
+ }
+}
+
+function draw(){
+ const t=performance.now();drawSpace(t);
+ for(let i=0;i<24;i++){const x=((i*49-scroll*1.2)%(W+20)+W+20)%(W+20);rect(x,320+((i*31)%90),2,2,'#25336a')}
+ obstacles.forEach(o=>o.type==='asteroid'?drawAsteroid(o):drawDrone(o,t));
+ drawLaser(t);
+ const {w,h}=catSize();
+ ctx.save();ctx.globalAlpha=.25;ctx.fillStyle='#000';
+ ctx.beginPath();ctx.ellipse(cat.x+w/2,cat.y+h-2,w*0.42,5,0,0,Math.PI*2);ctx.fill();ctx.restore();
+ drawCat();
+ particles.forEach(p=>circle(p.x,p.y,p.r,p.c));
+}
+
+function updateHud(){$('skinHud').textContent='СКИН: '+currentSkin().name}
+
+function startGame(){
+ score=0;speed=4;spawn=72;elapsed=0;scroll=0;obstacles=[];particles=[];lives=1;
+ laser.phase='idle';laser.timer=0;laser.nextAt=0;
+ cat.y=laneTop(bottomY);cat.targetY=cat.y;cat.tilt=0;
+ state='running';
+ $('score').textContent='00000';$('lives').textContent='×1';
+ $('overlay').classList.add('hidden');$('skinPanel').classList.add('hidden');$('boardPanel').classList.add('hidden');
+ last=performance.now();
+}
+function jump(){
+ if(state==='ready'||state==='over'){startGame();return}
+ if(state==='paused'){resume();return}
+ if(state==='running'){
+  const bot=laneTop(bottomY),top=laneTop(topY);
+  cat.targetY=(Math.abs(cat.targetY-bot)<1)?top:bot;
+ }
+}
+function pause(){
+ if(state==='running'){state='paused';showOverlay('ПАУЗА','КОСМИЧЕСКИЙ ОТДЫХ','Нажми P или кнопку ниже, чтобы продолжить','ПРОДОЛЖИТЬ ▶')}
+ else if(state==='paused')resume()
+}
+function resume(){state='running';$('overlay').classList.add('hidden');last=performance.now()}
+function showOverlay(title,kicker,msg,btn){
+ $('title').textContent=title;$('kicker').textContent=kicker;$('message').textContent=msg;$('start').textContent=btn;
+ $('overlay').classList.remove('hidden');
+}
+function crash(){
+ if(state!=='running')return;
+ state='over';lives=0;$('lives').textContent='×0';
+ const n=Math.floor(score);
+ if(n>best){
+  best=n;
+  localStorage.setItem('cosmoCatBest',best);
+  // Если открылся новый скин — сохраним возможный выбор и обновим меню при след. открытии
+ }
+ $('best').textContent=String(best).padStart(5,'0');
+ addToBoard(n, currentSkin().name);
+ // Показываем, какой скин теперь доступен (если пересекли порог)
+ const newly = skins.find(s=>s.unlock>0 && n>=s.unlock && (best-s.unlock < 5000) && !skinUnlockedById(s.id));
+ showOverlay('СТОЛКНОВЕНИЕ','СВЯЗЬ ПОТЕРЯНА',`ТВОЙ СЧЁТ: ${String(n).padStart(5,'0')}`,'ПОПРОБОВАТЬ СНОВА ↻');
+ const {w,h}=catSize();
+ for(let i=0;i<22;i++)particles.push({x:cat.x+w/2,y:cat.y+h/2,vx:rnd(-4,4),vy:rnd(-5,3),r:rnd(1,3),life:30,c:i%2?'#64eaff':'#bd7aff'});
+}
+
+function updateLaser(dt){
+ if(score<2000){laser.phase='idle';return}
+ if(laser.phase==='idle'&&elapsed>=laser.nextAt){laser.phase='warning';laser.timer=1000}
+ if(laser.phase!=='idle'){
+  laser.timer-=dt;
+  if(laser.timer<=0){
+   if(laser.phase==='warning'){laser.phase='fire';laser.timer=320}
+   else{laser.phase='idle';laser.nextAt=elapsed+4800}
+  }
+ }
+}
+
+function update(dt){
+ if(state!=='running')return;
+ const d=Math.min(dt/16.67,2.4);
+ elapsed+=dt;
+ score+=d*speed*.095;
+ speed=Math.min(8.5,speed+.008*d);
+ scroll+=speed*d;
+
+ const oldY=cat.y;
+ cat.y+=(cat.targetY-cat.y)*Math.min(1,.12*d);
+ cat.tilt=Math.max(-.18,Math.min(.18,(cat.y-oldY)*-.012));
+
+ updateLaser(dt);
+
+ spawn-=d;
+ if(spawn<=0){
+  const lane=Math.random()<.5?topY:bottomY;
+  const type=Math.random()<.62?'asteroid':'drone';
+  if(type==='asteroid'){const r=rnd(17,27);obstacles.push({type,x:W+35,y:lane+22,r,rot:rnd(0,6),spin:rnd(-.035,.035),seed:rnd(0,10),lane})}
+  else{const r=rnd(15,20);obstacles.push({type,x:W+35,y:lane+22,r,phase:rnd(0,7),lane})}
+  spawn=Math.max(34,rnd(58,88)-(speed-4)*2.5);
+ }
+ obstacles.forEach(o=>{o.x-=speed*d;if(o.type==='asteroid')o.rot+=o.spin*d});
+ obstacles=obstacles.filter(o=>o.x+(o.r||20)>-20);
+
+ // ХИТБОКСЫ (увеличенные)
+ const {w:cw,h:ch}=catSize();
+ const hitW=Math.max(44, cw*0.85);
+ const hitH=Math.max(34, ch*0.75);
+ const catCx=cat.x+cw/2, catCy=cat.y+ch/2;
+ for(const o of obstacles){
+  const r=o.r||18;
+  const oW=r*1.9, oH=r*1.7;
+  if(Math.abs(catCx-o.x) < hitW/2 + oW/2 && Math.abs(catCy-o.y) < hitH/2 + oH/2){crash();break}
+ }
+ if(state==='running' && laser.phase==='fire'){
+  if(Math.abs(catCy-laser.beamY) < hitH/2 + 6) crash();
+ }
+
+ particles.forEach(p=>{p.x+=p.vx*d;p.y+=p.vy*d;p.life-=d});
+ particles=particles.filter(p=>p.life>0);
+ $('score').textContent=String(Math.floor(score)).padStart(5,'0');
+}
+
+function loop(now){const dt=last?Math.min(now-last,50):16.67;last=now;update(dt);draw();requestAnimationFrame(loop)}
+
+// ==== МЕНЮ СКИНОВ ====
+function renderSkinMenu(){
+ const grid=$('skinGrid');grid.innerHTML='';
+ $('skinLockedMsg').textContent='';
+ skins.forEach(s=>{
+  const unlocked=isUnlocked(s);
+  const card=document.createElement('button');card.type='button';
+  card.className='skin-card'+(s.id===selectedSkin?' selected':'')+(unlocked?'':' locked');
+  card.disabled=!unlocked;
+  let extra='';
+  if(!unlocked){
+   extra='<div class="lock-badge">🔒 '+s.unlock+'</div>';
+  }
+  card.innerHTML=
+   extra +
+   '<div class="skin-preview"><img alt="'+s.name+'" src="'+s.src+'"></div>'+
+   '<div class="skin-name">'+s.name+'</div>'+
+   '<div class="skin-desc">'+s.desc+'</div>';
+  const img=card.querySelector('img');
+  img.addEventListener('error',()=>{
+   const wrap=card.querySelector('.skin-preview');
+   wrap.innerHTML='<div style="color:#ff9b9b;font-size:10px;font-weight:800">НЕТ ФАЙЛА<br>'+s.src+'</div>';
+  });
+  card.addEventListener('click',()=>{
+   if(!isUnlocked(s)){
+    $('skinLockedMsg').textContent='🔒 Скин «'+s.name+'» откроется при рекорде '+s.unlock+' очков';
+    return;
+   }
+   selectedSkin=s.id;
+   localStorage.setItem('cosmoCatSkin',selectedSkin);
+   updateHud();
+   if(state!=='running'){ cat.y=laneTop(bottomY);cat.targetY=cat.y; }
+   renderSkinMenu();
+  });
+  grid.appendChild(card);
+ });
+ const errs=skins.filter(s=>images[s.id]&&!images[s.id].ok).map(s=>s.src);
+ $('skinErr').textContent=errs.length?('Не найдены: '+errs.join(', ')):'';
+}
+
+function openSkins(){
+ if(state==='running')return;
+ $('overlay').classList.add('hidden');
+ $('boardPanel').classList.add('hidden');
+ $('skinPanel').classList.remove('hidden');
+ renderSkinMenu();
+}
+function openBoard(){
+ if(state==='running')return;
+ $('overlay').classList.add('hidden');
+ $('skinPanel').classList.add('hidden');
+ $('boardPanel').classList.remove('hidden');
+ renderBoard();
+}
+$('openSkins').addEventListener('click',openSkins);
+$('openBoard').addEventListener('click',openBoard);
+$('closeSkins').addEventListener('click',()=>{
+ $('skinPanel').classList.add('hidden');
+ $('overlay').classList.remove('hidden');
+});
+$('closeBoard').addEventListener('click',()=>{
+ $('boardPanel').classList.add('hidden');
+ $('overlay').classList.remove('hidden');
+});
+$('clearBoard').addEventListener('click',()=>{
+ if(confirm('Очистить таблицу лидеров?')){ localStorage.removeItem(LB_KEY); renderBoard(); }
+});
+$('start').addEventListener('click',()=>state==='paused'?resume():startGame());
+canvas.addEventListener('pointerdown',jump);
+window.addEventListener('keydown',e=>{
+ if(e.code==='Space')e.preventDefault();
+ if(e.code==='Space'&&!e.repeat&&!$('skinPanel').classList.contains('hidden'))return;
+ if(e.code==='Space'&&!e.repeat&&!$('boardPanel').classList.contains('hidden'))return;
+ if(e.code==='Space'&&!e.repeat)jump();
+ if(e.code==='KeyP'||e.code==='Escape')pause();
+});
+
+loadImages();
+updateHud();
+renderSkinMenu();
+renderBoard();
+draw();
+requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
